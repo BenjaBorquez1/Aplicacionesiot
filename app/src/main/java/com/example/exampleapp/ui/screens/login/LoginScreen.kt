@@ -1,110 +1,144 @@
-// En ui/screens/login/LoginScreen.kt
 package com.example.exampleapp.ui.screens.login
 
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel // No olvides importar
-import com.example.exampleapp.ui.components.PasswordTextField
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import com.example.exampleapp.R
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun LoginScreen(
-    onLoginSuccess: () -> Unit, // Callback para navegar a Home
-    onGoToRegister: () -> Unit,  // Callback para navegar a Registro
-    loginViewModel: LoginViewModel = viewModel() // 1. Inyectar el LoginViewModel
-) {
-    // Estados para los campos de texto
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+fun LoginScreen(nav: NavController, vm: LoginViewModel = viewModel()) {
+    val email = remember { mutableStateOf("") }
+    val password = remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(false) }
 
-    // 2. Observar el estado de inicio de sesión desde el ViewModel
-    val loginState by loginViewModel.loginState.collectAsState()
-
-    // 3. Efecto para navegar cuando el inicio de sesión sea exitoso
-    LaunchedEffect(loginState) {
-        if (loginState is LoginState.Success) {
-            onLoginSuccess()
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        color = MaterialTheme.colorScheme.background
     ) {
-        Text("Iniciar Sesión", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(24.dp))
-
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 🌐 Logo o ícono de la app
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = "App Logo",
+                modifier = Modifier
+                    .size(100.dp)
+                    .padding(bottom = 16.dp)
+            )
+
+            // 🔹 Título
+            Text(
+                text = "Bienvenido",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            )
+
+            Text(
+                text = "Inicia sesión para continuar",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 32.dp, top = 4.dp)
+            )
+
+            // 📧 Campo correo
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
+                value = email.value,
+                onValueChange = { email.value = it },
                 label = { Text("Correo electrónico") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(16.dp))
-            PasswordTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = "Contraseña"
+
+            // 🔒 Campo contraseña
+            OutlinedTextField(
+                value = password.value,
+                onValueChange = { password.value = it },
+                label = { Text("Contraseña") },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        Spacer(Modifier.height(24.dp))
-
-        // 4. La UI reacciona al estado del ViewModel
-        when (val state = loginState) {
-            is LoginState.Loading -> {
-                CircularProgressIndicator()
+            // 🧭 Botón de ingreso
+            Button(
+                onClick = {
+                    loading = true
+                    vm.login(email.value, password.value) { success ->
+                        loading = false
+                        if (success) {
+                            Toast.makeText(context, "Inicio de sesión exitoso ✅", Toast.LENGTH_SHORT).show()
+                            nav.navigate("home")
+                        } else {
+                            Toast.makeText(context, "Error al iniciar sesión. Revisa tus credenciales.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !loading
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text(
+                        "Ingresar",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    )
+                }
             }
-            is LoginState.Error -> {
+
+            // 🔁 Ir al registro
+            TextButton(
+                onClick = { nav.navigate("register") },
+                modifier = Modifier.padding(top = 12.dp)
+            ) {
                 Text(
-                    text = state.message,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                LoginButton(
-                    enabled = email.isNotEmpty() && password.isNotEmpty(),
-                    onClick = { loginViewModel.loginUser(email, password) }
-                )
-            }
-            else -> { // Idle o Success
-                LoginButton(
-                    enabled = email.isNotEmpty() && password.isNotEmpty(),
-                    onClick = { loginViewModel.loginUser(email, password) }
+                    text = "¿No tienes cuenta? Regístrate aquí",
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
-
-        Spacer(Modifier.height(8.dp))
-
-        TextButton(onClick = onGoToRegister) {
-            Text("¿No tienes cuenta? Regístrate")
-        }
-    }
-}
-
-// Botón extraído para evitar repetición
-@Composable
-private fun LoginButton(enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-    ) {
-        Text("Iniciar Sesión")
     }
 }

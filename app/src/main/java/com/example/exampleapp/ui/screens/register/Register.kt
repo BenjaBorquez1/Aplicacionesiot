@@ -1,138 +1,197 @@
 package com.example.exampleapp.ui.screens.register
 
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.exampleapp.ui.components.PasswordTextField
+import androidx.navigation.NavController
+import com.example.exampleapp.R
+import kotlinx.coroutines.launch
 
 @Composable
-fun RegisterScreen(
-    // 1. Renombrado para mayor claridad: esta acción se ejecuta cuando hay que ir a Login.
-    onGo: () -> Unit,
-    registerViewModel: RegisterViewModel = viewModel()
-) {
-    // 2. Simplificamos el estado de los campos a String. Es más directo.
-    var username by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") } // Es crucial para un buen registro.
+fun RegisterScreen(nav: NavController, vm: RegisterViewModel = viewModel()) {
+    val username = remember { mutableStateOf("") }
+    val email = remember { mutableStateOf("") }
+    val password = remember { mutableStateOf("") }
+    val confirmPassword = remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    // 3. Observamos el estado del proceso de registro desde el ViewModel.
-    //    `collectAsState` hace que la UI se recomponga automáticamente cuando este estado cambia.
-    val registrationState by registerViewModel.registrationState.collectAsState()
-
-    // 4. Usamos LaunchedEffect para manejar la navegación como un "efecto secundario".
-    //    Esto se ejecuta solo cuando `registrationState` cambia a `Success`.
-    //    Evita la navegación en cada recomposición.
-    LaunchedEffect(registrationState) {
-        if (registrationState is RegistrationState.Success) {
-            onGo()
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        color = MaterialTheme.colorScheme.background
     ) {
-        Text("Crear nueva cuenta", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // No es necesaria la Card exterior, podemos aplicar padding directamente.
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+
+            // 🌟 Logo decorativo
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = "App Logo",
+                modifier = Modifier
+                    .size(100.dp)
+                    .padding(bottom = 16.dp)
+            )
+
+            // 🔹 Título principal
+            Text(
+                text = "Crear una cuenta",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            )
+
+            Text(
+                text = "Regístrate para comenzar a usar la aplicación",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 32.dp, top = 4.dp)
+            )
+
+            // 👤 Campo nombre de usuario
             OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
+                value = username.value,
+                onValueChange = { username.value = it },
                 label = { Text("Nombre de usuario") },
+                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(16.dp))
-
+            // 📧 Campo correo
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
+                value = email.value,
+                onValueChange = { email.value = it },
                 label = { Text("Correo electrónico") },
+                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(16.dp))
-
-            PasswordTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = "Contraseña"
+            // 🔒 Contraseña
+            OutlinedTextField(
+                value = password.value,
+                onValueChange = { password.value = it },
+                label = { Text("Contraseña") },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(16.dp))
-
-            PasswordTextField(
-                value = confirmPassword,
-                onValueChange = { confirmPassword = it },
-                label = "Confirmar contraseña"
+            // 🔒 Confirmar contraseña
+            OutlinedTextField(
+                value = confirmPassword.value,
+                onValueChange = { confirmPassword.value = it },
+                label = { Text("Confirmar contraseña") },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        Spacer(Modifier.height(24.dp))
+            // 🧾 Botón Registrar
+            Button(
+                onClick = {
+                    // Validaciones básicas
+                    when {
+                        username.value.isBlank() || email.value.isBlank() ||
+                                password.value.isBlank() || confirmPassword.value.isBlank() -> {
+                            Toast.makeText(context, "Completa todos los campos", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
 
-        // 5. La UI reacciona al estado del ViewModel.
-        when (val state = registrationState) {
-            is RegistrationState.Loading -> {
-                // Muestra un indicador de carga mientras se procesa el registro.
-                CircularProgressIndicator()
+                        !email.value.contains("@") -> {
+                            Toast.makeText(context, "Correo electrónico no válido", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+
+                        password.value.length < 6 -> {
+                            Toast.makeText(context, "La contraseña debe tener al menos 6 caracteres", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+
+                        password.value != confirmPassword.value -> {
+                            Toast.makeText(context, "Las contraseñas no coinciden", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                    }
+
+                    loading = true
+                    scope.launch {
+                        vm.register(email.value, password.value) { success, error ->
+                            loading = false
+                            if (success) {
+                                Toast.makeText(context, "Usuario ${username.value} registrado con éxito ✅", Toast.LENGTH_SHORT).show()
+                                nav.navigate("login")
+                            } else {
+                                Toast.makeText(context, error ?: "Error al registrar", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !loading
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text(
+                        "Registrar",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    )
+                }
             }
-            is RegistrationState.Error -> {
-                // Muestra el mensaje de error si algo falla.
+
+            // 🔁 Ir al login
+            TextButton(
+                onClick = { nav.navigate("login") },
+                modifier = Modifier.padding(top = 12.dp)
+            ) {
                 Text(
-                    text = state.message,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                // Volvemos a mostrar el botón para que el usuario pueda intentarlo de nuevo.
-                RegisterButton(
-                    enabled = username.isNotEmpty() && email.isNotEmpty() && password.isNotEmpty() && password == confirmPassword,
-                    onClick = { registerViewModel.registerUser(email, password, username) }
-                )
-            }
-            else -> {
-                // Por defecto (estado Idle o Success), muestra el botón.
-                RegisterButton(
-                    enabled = username.isNotEmpty() && email.isNotEmpty() && password.isNotEmpty() && password == confirmPassword,
-                    onClick = { registerViewModel.registerUser(email, password, username) }
+                    text = "¿Ya tienes cuenta? Inicia sesión aquí",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 15.sp
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        TextButton(onClick = onGo) {
-            Text("¿Ya tienes cuenta? Inicia sesión")
-        }
-    }
-}
-
-// 6. (Opcional pero recomendado) Extraer el botón a su propio Composable para no repetir código.
-@Composable
-private fun RegisterButton(enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-    ) {
-        Text("Registrarse")
     }
 }

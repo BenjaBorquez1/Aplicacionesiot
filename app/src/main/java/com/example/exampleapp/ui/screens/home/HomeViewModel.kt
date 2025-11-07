@@ -1,17 +1,14 @@
-package com.example.exampleapp.ui.screens.home
-
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import com.google.firebase.auth.FirebaseAuth
 
-class UsersVM : ViewModel() {
-    private val _users = MutableStateFlow<List<String>>(emptyList())
-    val users = _users.asStateFlow()
-    init {
-        viewModelScope.launch {
-            _users.value = listOf("Ada", "Linus", "Grace")
-        }
+class HomeViewModel : ViewModel() {
+    // ... otro código de tu ViewModel ...
+
+    fun isUserLoggedIn(): Boolean {
+        return FirebaseAuth.getInstance().currentUser != null
+    }
+
+    fun logout() {
+        FirebaseAuth.getInstance().signOut()
     }
 }
